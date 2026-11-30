@@ -1,8 +1,8 @@
 extends Node
 ## Runs the wave sequence: summon an encounter's enemies, fight until every one is
 ## dead, drop the treasure chest, wait until its reward is collected, count down,
-## then start the next encounter. Waves are tracked internally only; the player never
-## sees a wave number. What each wave contains, and the stats its
+## then start the next encounter. The current wave is shown on the HUD and on the
+## hanging board. What each wave contains, and the stats its
 ## enemies get, is defined in WAVES below.
 
 signal wave_started(number: int)
@@ -20,12 +20,14 @@ const POTIONS: Array[Texture2D] = [
 	preload("res://assets/portions/wave_1.webp"),
 	preload("res://assets/portions/wave_2.webp"),
 	preload("res://assets/portions/wave_3.webp"),
+	preload("res://assets/portions/wave_4.webp"),
 ]
 const SPAWN_EFFECT: Script = preload("res://enemy/spawn_effect.gd")
 const WAVE_SIGN: Script = preload("res://scripts/wave_sign.gd")
 const BOON_SCREEN: Script = preload("res://scripts/boon_screen.gd")
-## Inventory ids for the potion in each wave's chest, by wave order.
-const POTION_IDS: Array[StringName] = [&"potion_1", &"potion_2", &"potion_3"]
+## Inventory ids for the four potion colours. Each chest picks one at random, so a
+## run can hand out any mix of heals, speed, mana and strength.
+const POTION_IDS: Array[StringName] = [&"potion_1", &"potion_2", &"potion_3", &"potion_4"]
 ## One is offered after each chest except the last. Every boon stacks.
 const BOONS: Array[Dictionary] = [
 	{"id": &"power", "name": "Bloodthirst", "text": "All attacks +20% damage"},
@@ -96,6 +98,9 @@ func _run_waves() -> void:
 	var index := 0
 	while true:
 		current_wave += 1
+		var player := get_tree().get_first_node_in_group("player")
+		if is_instance_valid(player) and player.has_method("begin_wave"):
+			player.begin_wave(current_wave)
 		await get_tree().create_timer(encounter_delay).timeout
 		_spawn_wave(WAVES[index])
 		_announce_wave(current_wave)
@@ -172,9 +177,9 @@ func _on_enemy_died(_points: int, enemy: Node2D) -> void:
 		chest_collected.emit(current_wave)
 		return
 	var box := treasure_scene.instantiate() as Node2D
-	var potion_index := mini(current_wave, POTIONS.size()) - 1
+	var potion_index := randi() % POTIONS.size()
 	box.set("potion_texture", POTIONS[potion_index])
-	box.set("potion_id", POTION_IDS[mini(current_wave, POTION_IDS.size()) - 1])
+	box.set("potion_id", POTION_IDS[potion_index])
 	# Spawner is a plain Node, so local position equals world position.
 	box.position = enemy.global_position
 	box.connect("collected", func() -> void: chest_collected.emit(current_wave))

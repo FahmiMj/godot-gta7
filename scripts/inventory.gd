@@ -8,9 +8,9 @@ const CAPACITY: int = 12
 
 const ITEMS: Dictionary = {
 	&"potion_1": {
-		"name": "Azure Draught",
+		"name": "Swiftwater Draught",
 		"icon": preload("res://assets/ui/item_potion_1.png"),
-		"description": "A cold blue brew. Restores all health.",
+		"description": "A crackling blue brew. Move 1.5x faster for 2 waves.",
 	},
 	&"potion_2": {
 		"name": "Crimson Draught",
@@ -20,7 +20,12 @@ const ITEMS: Dictionary = {
 	&"potion_3": {
 		"name": "Amethyst Draught",
 		"icon": preload("res://assets/ui/item_potion_3.png"),
-		"description": "A bitter purple brew. Restores all health.",
+		"description": "A violet brew. Restores all mana.",
+	},
+	&"potion_4": {
+		"name": "Verdant Draught",
+		"icon": preload("res://assets/ui/item_potion_4.png"),
+		"description": "A bitter green brew. All attacks deal 1.5x damage for 2 waves.",
 	},
 }
 
@@ -93,6 +98,12 @@ func item_name(id: StringName) -> String:
 func use_item(id: StringName, player: Node) -> bool:
 	if count_of(id) <= 0 or player == null:
 		return false
+	if player.has_method("consume_potion"):
+		if not bool(player.call("consume_potion", id)):
+			return false
+		remove_item(id)
+		return true
+	# Fallback for a plain player object: only health potions can be used.
 	if not ("health" in player and "max_health" in player):
 		return false
 	var health := int(player.get("health"))

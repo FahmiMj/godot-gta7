@@ -13,9 +13,12 @@ const SNAP: AudioStream = preload("res://assets/audio/chain_snap.wav")
 const CRACKLE: AudioStream = preload("res://assets/audio/fire_crackle.wav")
 const FLAME_SCRIPT: Script = preload("res://scripts/torch_flame.gd")
 
-const BOARD_SCALE: float = 0.62
-const CHAIN_LENGTH: float = 100.0
-const BOARD_TOP: float = 100.0
+const BOARD_SCALE: float = 0.58
+const CHAIN_LENGTH: float = 92.0
+## The board hangs close to the top edge so it never covers the arena's middle.
+const BOARD_TOP: float = 2.0
+const TITLE_TOP: float = BOARD_TOP + 42.0
+const SUBTITLE_TOP: float = BOARD_TOP + 112.0
 
 var _root: Control
 var _pivot: Node2D
@@ -62,8 +65,8 @@ func _on_resize() -> void:
 
 
 func _build_chains() -> void:
-	_chain_left = _make_chain(-100.0)
-	_chain_right = _make_chain(70.0)
+	_chain_left = _make_chain(-79.0)
+	_chain_right = _make_chain(79.0)
 
 
 func _make_chain(x: float) -> TextureRect:
@@ -72,7 +75,7 @@ func _make_chain(x: float) -> TextureRect:
 	chain.stretch_mode = TextureRect.STRETCH_TILE
 	chain.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	chain.position = Vector2(x, 0.0)
-	chain.size = Vector2(30.0, CHAIN_LENGTH)
+	chain.size = Vector2(26.0, CHAIN_LENGTH)
 	chain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pivot.add_child(chain)
 	return chain
@@ -87,7 +90,7 @@ func _build_board() -> void:
 	_pivot.add_child(_board)
 
 	_title = Label.new()
-	_title.position = Vector2(-190.0, 142.0)
+	_title.position = Vector2(-190.0, TITLE_TOP)
 	_title.size = Vector2(380.0, 72.0)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -99,7 +102,7 @@ func _build_board() -> void:
 	_pivot.add_child(_title)
 
 	_subtitle = Label.new()
-	_subtitle.position = Vector2(-190.0, 214.0)
+	_subtitle.position = Vector2(-190.0, SUBTITLE_TOP)
 	_subtitle.size = Vector2(380.0, 44.0)
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -111,7 +114,7 @@ func _build_board() -> void:
 	_pivot.add_child(_subtitle)
 
 	_fire = Node2D.new()
-	_fire.position = Vector2(0.0, BOARD_TOP + 318.0 * BOARD_SCALE - 12.0)
+	_fire.position = Vector2(0.0, BOARD_TOP + 318.0 * BOARD_SCALE + 2.0)
 	_fire.visible = false
 	_pivot.add_child(_fire)
 

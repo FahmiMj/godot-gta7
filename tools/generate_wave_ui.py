@@ -1,4 +1,7 @@
-"""Generates the wave-sign board, chain links, boon skull and the chain/sign sounds.
+"""Generates the boon skull, chain/sign sounds and calls the pixel-board generator.
+
+The board and chain art live in tools/generate_sign_board.py so the pixel-art pass
+can be tuned on its own; running this file still refreshes every output.
 
 Outputs:
   assets/ui/sign_board.png          640x360  wooden hanging board
@@ -146,23 +149,9 @@ def draw_board(base_burnt=False):
     return img
 
 
-board = draw_board(False)
-board.save(os.path.join(UI_DIR, "sign_board.png"))
-burnt = draw_board(True)
-burnt.save(os.path.join(UI_DIR, "sign_board_burnt.png"))
-
-# chain link, tiles vertically
-link = Image.new("RGBA", (32, 64), (0, 0, 0, 0))
-ld = ImageDraw.Draw(link)
-ld.ellipse([3, 8, 29, 56], outline=(30, 31, 36, 255), width=9)
-ld.ellipse([3, 8, 29, 56], outline=(98, 102, 110, 255), width=5)
-ld.arc([4, 9, 28, 55], 205, 325, fill=(210, 214, 222, 235), width=2)
-ld.ellipse([10, 18, 22, 46], fill=(0, 0, 0, 0))
-ld.ellipse([7, 14, 25, 50], outline=(58, 60, 66, 220), width=2)
-# connector nubs at the seam
-ld.rectangle([13, 0, 19, 8], fill=(96, 100, 108, 255))
-ld.rectangle([13, 56, 19, 64], fill=(96, 100, 108, 255))
-link.save(os.path.join(UI_DIR, "chain_link.png"))
+# The wooden board and chain links are drawn by the dedicated pixel-art pass.
+import generate_sign_board
+generate_sign_board.main()
 
 # ------------------------------------------------------------------- skull
 rng = random.Random(303)

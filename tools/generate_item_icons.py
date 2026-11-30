@@ -30,7 +30,7 @@ def cut_out(image: Image.Image) -> Image.Image:
     return image
 
 
-for index in (1, 2, 3):
+for index in (1, 2, 3, 4):
     path = os.path.join(SRC, f"wave_{index}.webp")
     art = cut_out(Image.open(path))
     box = art.getbbox()

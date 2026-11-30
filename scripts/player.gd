@@ -9,6 +9,13 @@ extends CharacterBody2D
 
 const TRAIL_SHADER := preload("res://assets/shaders/flash_step_trail.gdshader")
 const DARK_FIRE_SCENE := preload("res://scenes/dark_fire.tscn")
+const FOOTSTEPS: Array[AudioStream] = [
+	preload("res://assets/audio/footstep_1.wav"),
+	preload("res://assets/audio/footstep_2.wav"),
+	preload("res://assets/audio/footstep_3.wav"),
+	preload("res://assets/audio/footstep_4.wav"),
+]
+const DRINK_SOUND: AudioStream = preload("res://assets/audio/potion_drink.wav")
 
 ## Sprite-free attacks. Each is a Node2D that draws itself, so none of them needs
 ## a new sprite sheet: the Hero only ever reuses its existing poses.
@@ -176,6 +183,13 @@ var _cooldowns: Dictionary = {}
 var _unlocked: Dictionary = {&"gravity": false, &"lightning": false, &"shockwave": false}
 var _trail_material: ShaderMaterial
 var _hit_flash_tween: Tween
+var _footstep_player: AudioStreamPlayer
+var _drink_player: AudioStreamPlayer
+var _footstep_timer: float = 0.0
+## Current wave number, used to count potion buffs in waves rather than seconds.
+var _wave_number: int = 1
+var _strength_until: int = 0
+var _speed_until: int = 0
 
 
 func _ready() -> void:
@@ -183,9 +197,20 @@ func _ready() -> void:
 	mana = max_mana
 	_trail_material = ShaderMaterial.new()
 	_trail_material.shader = TRAIL_SHADER
+	_build_audio()
 	health_changed.emit(health, max_health)
 	mana_changed.emit(mana, max_mana)
 	_start_spawn_in()
+
+
+func _build_audio() -> void:
+	_footstep_player = AudioStreamPlayer.new()
+	_footstep_player.volume_db = -9.0
+	add_child(_footstep_player)
+	_drink_player = AudioStreamPlayer.new()
+	_drink_player.stream = DRINK_SOUND
+	_drink_player.volume_db = -4.0
+	add_child(_drink_player)
 
 
 ## Materializes the dark mage: orbs gather, wings burst open, then the body
@@ -223,7 +248,14 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 
-	velocity = input_dir * speed
+	velocity = input_dir * speed * _speed_factor()
+	if input_dir == Vector2.ZERO:
+		_footstep_timer = 0.0
+	else:
+		_footstep_timer -= delta
+		if _footstep_timer <= 0.0:
+			_play_footstep()
+			_footstep_timer = 0.34 / _speed_factor()
 	move_and_slide()
 
 	# the spell animation owns the sprite until the throw and recovery finish
@@ -291,6 +323,66 @@ func restore_mana(amount: int) -> void:
 		return
 	mana = next_mana
 	mana_changed.emit(mana, max_mana)
+
+
+## Called by the wave director as each encounter begins. Potion buffs are measured
+## in wave numbers, so using one mid-wave still covers the next two waves.
+func begin_wave(number: int) -> void:
+	_wave_number = number
+
+
+## Drinks one satchel potion. Returns false when it would do nothing (full health or
+## mana), so the bag keeps the bottle instead of wasting it.
+func consume_potion(id: StringName) -> bool:
+	match id:
+		&"potion_1": # blue: movement speed
+			_speed_until = _wave_number + 2
+			_play_drink(Color(0.42, 0.72, 1.0))
+		&"potion_2": # red: full heal
+			if health >= max_health:
+				return false
+			_play_drink(Color(1.0, 0.32, 0.32))
+			heal(max_health - health)
+		&"potion_3": # purple: full mana
+			if mana >= max_mana:
+				return false
+			_play_drink(Color(0.72, 0.45, 1.0))
+			restore_mana(max_mana - mana)
+		&"potion_4": # green: strength
+			_strength_until = _wave_number + 2
+			_play_drink(Color(0.42, 1.0, 0.4))
+		_:
+			return false
+	return true
+
+
+func _play_drink(color: Color) -> void:
+	if _drink_player != null:
+		_drink_player.play()
+	if is_inside_tree():
+		CombatFx.burst(get_parent(), global_position + Vector2(0.0, -52.0), color,
+				16, 0.7, 30.0, 120.0, Vector2.UP, 60.0, 120.0)
+
+
+func _play_footstep() -> void:
+	if _footstep_player == null or FOOTSTEPS.is_empty():
+		return
+	_footstep_player.stream = FOOTSTEPS[randi() % FOOTSTEPS.size()]
+	_footstep_player.pitch_scale = randf_range(0.92, 1.08)
+	_footstep_player.volume_db = randf_range(-11.0, -7.0)
+	_footstep_player.play()
+
+
+func _speed_factor() -> float:
+	return 1.5 if _wave_number < _speed_until else 1.0
+
+
+func _strength_factor() -> float:
+	return 1.5 if _wave_number < _strength_until else 1.0
+
+
+func _attack_power(value: int) -> int:
+	return int(round(float(value) * _strength_factor()))
 
 
 ## Applies one between-wave boon. Called by the wave spawner.
@@ -476,7 +568,7 @@ func _flash_step() -> void:
 	# damage any enemy swept through on the dash line (stop at the wall)
 	var dash_start := global_position
 	var dash_end := target
-	_hit_enemies_along_segment(dash_start, dash_end, flash_damage, flash_hit_radius)
+	_hit_enemies_along_segment(dash_start, dash_end, _attack_power(flash_damage), flash_hit_radius)
 	CombatFx.burst(get_parent(), origin, Color(0.62, 0.35, 1.0), 18, 0.4, 70.0, 220.0,
 			Vector2.UP, 180.0, 30.0)
 	sprite.visible = false
@@ -586,7 +678,7 @@ func _melee_attack() -> void:
 	sprite.play(anim)
 
 	# the punch lands immediately: hurt anything in reach in front of us
-	var hits := _hit_enemies_in_front(melee_damage, melee_range)
+	var hits := _hit_enemies_in_front(_attack_power(melee_damage), melee_range)
 	CombatFx.slash(get_parent(), global_position + _facing_vector() * 26.0,
 			_facing_vector(), melee_range * 0.74)
 	if hits > 0:
@@ -642,7 +734,7 @@ func _throw_dark_fire(spawn_position: Vector2) -> void:
 	var fire := DARK_FIRE_SCENE.instantiate()
 	get_parent().add_child(fire)
 	fire.global_position = spawn_position
-	fire.damage = dark_fire_damage
+	fire.damage = _attack_power(dark_fire_damage)
 	# The blast reaches as far as the punch, so E clears a small pack.
 	fire.blast_radius = melee_range
 	fire.setup(target, _dark_fire_lock(cursor))
@@ -755,7 +847,7 @@ func _cast_eclipse_nova() -> void:
 	var nova := ECLIPSE_NOVA.new()
 	get_parent().add_child(nova)
 	nova.radius = nova_radius
-	nova.damage = nova_damage
+	nova.damage = _attack_power(nova_damage)
 	nova.setup(global_position)
 
 
@@ -769,7 +861,7 @@ func _cast_void_lance() -> void:
 	var lance := VOID_LANCE.new()
 	get_parent().add_child(lance)
 	lance.width = lance_width
-	lance.damage = lance_damage
+	lance.damage = _attack_power(lance_damage)
 	lance.setup(global_position, direction, lance_range)
 
 
@@ -783,7 +875,7 @@ func _cast_chain_hex() -> void:
 		return
 	var hex := CHAIN_HEX.new()
 	get_parent().add_child(hex)
-	hex.damage = hex_damage
+	hex.damage = _attack_power(hex_damage)
 	hex.jump_range = hex_jump_range
 	hex.setup(global_position, first)
 
@@ -795,7 +887,7 @@ func _cast_rune_snare(world_point: Vector2) -> void:
 	var snare := RUNE_SNARE.new()
 	get_parent().add_child(snare)
 	snare.radius = snare_radius
-	snare.damage = snare_damage
+	snare.damage = _attack_power(snare_damage)
 	snare.arm_time = snare_arm_time
 	snare.setup(world_point)
 
@@ -806,7 +898,7 @@ func _cast_shadow_orbs() -> void:
 		return
 	var orbs := SHADOW_ORBS.new()
 	get_parent().add_child(orbs)
-	orbs.setup(self, orbs_damage, orbs_duration)
+	orbs.setup(self, _attack_power(orbs_damage), orbs_duration)
 
 
 ## G - Gravity Well: a vortex that drags enemies together and grinds them.
@@ -816,7 +908,7 @@ func _cast_gravity_well() -> void:
 	var well := GRAVITY_WELL.new()
 	get_parent().add_child(well)
 	well.radius = gravity_radius
-	well.damage = gravity_damage
+	well.damage = _attack_power(gravity_damage)
 	well.setup(get_global_mouse_position())
 
 
@@ -829,7 +921,7 @@ func _cast_chain_lightning() -> void:
 		return
 	var bolt := CHAIN_LIGHTNING.new()
 	get_parent().add_child(bolt)
-	bolt.damage = lightning_damage
+	bolt.damage = _attack_power(lightning_damage)
 	bolt.jump_range = lightning_jump_range
 	bolt.setup(global_position, first)
 
@@ -841,7 +933,7 @@ func _cast_shockwave() -> void:
 	var wave := SHOCKWAVE.new()
 	get_parent().add_child(wave)
 	wave.radius = shockwave_radius
-	wave.damage = shockwave_damage
+	wave.damage = _attack_power(shockwave_damage)
 	wave.setup(global_position)
 
 

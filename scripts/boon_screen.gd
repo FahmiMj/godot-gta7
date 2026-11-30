@@ -9,6 +9,8 @@ const RING: Texture2D = preload("res://assets/summon_ring.png")
 const FLAME: Texture2D = preload("res://assets/torch_flame_blue.png")
 const FLAME_SCRIPT: Script = preload("res://scripts/torch_flame.gd")
 const GLOW: Script = preload("res://enemy/spawn_effect.gd")
+const THEME: AudioStream = preload("res://assets/audio/boon_theme.wav")
+const CHIME: AudioStream = preload("res://assets/audio/boon_chosen.wav")
 
 var _choices: Array = []
 var _picked: bool = false
@@ -16,6 +18,7 @@ var _buttons: Array[Button] = []
 var _panel: PanelContainer
 var _title: Label
 var _decor: Node2D
+var _music: AudioStreamPlayer
 
 
 func setup(choices: Array) -> void:
@@ -26,6 +29,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
+	_start_music()
 	_animate_in()
 
 
@@ -217,6 +221,39 @@ func _button_box(fill: Color, border: Color) -> StyleBoxFlat:
 	return style
 
 
+## The dark ritual loop plays under the three choices and fades out on a pick.
+func _start_music() -> void:
+	_music = AudioStreamPlayer.new()
+	_music.stream = _looped(THEME)
+	_music.volume_db = -30.0
+	add_child(_music)
+	_music.play()
+	create_tween().tween_property(_music, "volume_db", -9.0, 1.2)
+
+
+func _looped(stream: AudioStream) -> AudioStream:
+	var wav := stream.duplicate() as AudioStreamWAV
+	if wav == null:
+		return stream
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = int(wav.get_length() * wav.mix_rate)
+	return wav
+
+
+## The confirming chime outlives the screen, which is freed as soon as a boon is picked.
+func _play_chime() -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = CHIME
+	player.volume_db = -4.0
+	var host := get_tree().current_scene
+	if host == null:
+		host = get_tree().root
+	host.add_child(player)
+	player.play()
+	player.finished.connect(player.queue_free)
+
+
 func _view_size() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
@@ -239,7 +276,10 @@ func _choose(id: StringName) -> void:
 	_picked = true
 	for button in _buttons:
 		button.disabled = true
+	_play_chime()
+	if _music != null:
+		create_tween().tween_property(_music, "volume_db", -40.0, 0.3)
 	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.24)
+	tween.tween_property(self, "modulate:a", 0.0, 0.32)
 	await tween.finished
 	chosen.emit(id)

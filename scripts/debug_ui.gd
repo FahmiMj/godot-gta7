@@ -34,6 +34,8 @@ const MP_TEXTURES = [
 	preload("res://assets/ui/mp/mp_100.png"),
 ]
 
+const GLOW: Script = preload("res://enemy/spawn_effect.gd")
+
 @onready var _health_bar: TextureRect = $HealthBar
 @onready var _mana_bar: TextureRect = $ManaBar
 @onready var _damage_button: Button = $Panel/VBox/DamageButton
@@ -46,6 +48,10 @@ var _player: Node
 var _cooldown_rows: Array[Dictionary] = []
 var _last_health: int = -1
 var _health_flash_tween: Tween
+var _last_mana: int = -1
+var _mana_flash_tween: Tween
+var _mana_aura: TextureRect
+var _mana_sparks: CPUParticles2D
 
 
 func _ready() -> void:
@@ -63,6 +69,8 @@ func _ready() -> void:
 	_unlock_all_button.pressed.connect(_on_unlock_all_pressed)
 	await get_tree().process_frame
 	_health_bar.pivot_offset = _health_bar.size * 0.5
+	_mana_bar.pivot_offset = _mana_bar.size * 0.5
+	_build_mana_aura()
 	_player = get_tree().get_first_node_in_group("player")
 	if _player == null:
 		_player = get_tree().current_scene.find_child("Player", true, false)
@@ -227,8 +235,75 @@ func _flash_health_bar() -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## A blue glow and spark ring that flares around the mana bar when a spell spends it.
+func _build_mana_aura() -> void:
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	_mana_aura = TextureRect.new()
+	_mana_aura.name = "ManaAura"
+	_mana_aura.texture = GLOW.glow_texture()
+	_mana_aura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_mana_aura.stretch_mode = TextureRect.STRETCH_SCALE
+	_mana_aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mana_aura.material = additive
+	_mana_aura.show_behind_parent = true
+	_mana_aura.modulate = Color(0.48, 0.62, 1.0, 0.0)
+	_mana_aura.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mana_aura.offset_left = -30.0
+	_mana_aura.offset_top = -24.0
+	_mana_aura.offset_right = 30.0
+	_mana_aura.offset_bottom = 24.0
+	_mana_bar.add_child(_mana_aura)
+
+	_mana_sparks = CPUParticles2D.new()
+	_mana_sparks.name = "ManaSparks"
+	_mana_sparks.texture = GLOW.glow_texture()
+	_mana_sparks.material = additive
+	_mana_sparks.one_shot = true
+	_mana_sparks.emitting = false
+	_mana_sparks.amount = 24
+	_mana_sparks.lifetime = 0.7
+	_mana_sparks.explosiveness = 0.95
+	_mana_sparks.position = _mana_bar.size * 0.5
+	_mana_sparks.direction = Vector2.UP
+	_mana_sparks.spread = 180.0
+	_mana_sparks.gravity = Vector2(0.0, 55.0)
+	_mana_sparks.initial_velocity_min = 24.0
+	_mana_sparks.initial_velocity_max = 96.0
+	_mana_sparks.scale_amount_min = 0.10
+	_mana_sparks.scale_amount_max = 0.28
+	_mana_sparks.color = Color(0.56, 0.72, 1.0, 0.9)
+	_mana_bar.add_child(_mana_sparks)
+
+
+func _flash_mana_bar() -> void:
+	if _mana_flash_tween and _mana_flash_tween.is_valid():
+		_mana_flash_tween.kill()
+	_mana_bar.scale = Vector2(1.1, 1.1)
+	_mana_bar.modulate = Color(0.58, 0.72, 1.0)
+	if _mana_aura != null:
+		_mana_aura.pivot_offset = _mana_aura.size * 0.5
+		_mana_aura.modulate = Color(0.55, 0.7, 1.0, 0.9)
+		_mana_aura.scale = Vector2(1.3, 1.3)
+	_mana_flash_tween = create_tween()
+	_mana_flash_tween.set_parallel(true)
+	_mana_flash_tween.tween_property(_mana_bar, "modulate", Color.WHITE, 0.42)
+	_mana_flash_tween.tween_property(_mana_bar, "scale", Vector2.ONE, 0.34) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _mana_aura != null:
+		_mana_flash_tween.tween_property(_mana_aura, "modulate:a", 0.0, 0.62)
+		_mana_flash_tween.tween_property(_mana_aura, "scale", Vector2.ONE, 0.5) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _mana_sparks != null:
+		_mana_sparks.restart()
+
+
 func _on_mana_changed(current: int, maximum: int) -> void:
 	_mana_bar.texture = MP_TEXTURES[_bar_step(current, maximum)]
+	if _last_mana >= 0 and current < _last_mana:
+		_flash_mana_bar()
+	_last_mana = current
 	_mana_button.disabled = current >= maximum
 
 

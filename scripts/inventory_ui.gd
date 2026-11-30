@@ -191,7 +191,7 @@ func _on_slot_pressed(index: int) -> void:
 	var id: StringName = slots[index]["id"]
 	var player := get_tree().get_first_node_in_group("player")
 	if Inventory.use_item(id, player):
-		_footer.text = "Drank the %s." % Inventory.item_name(id)
+		_footer.text = "Used the %s." % Inventory.item_name(id)
 		_footer.add_theme_color_override("font_color", Color(0.7, 1.0, 0.78))
 	else:
 		_footer.text = "That would do nothing right now."
