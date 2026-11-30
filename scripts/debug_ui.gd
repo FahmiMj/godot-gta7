@@ -44,6 +44,8 @@ const MP_TEXTURES = [
 
 var _player: Node
 var _cooldown_rows: Array[Dictionary] = []
+var _last_health: int = -1
+var _health_flash_tween: Tween
 
 
 func _ready() -> void:
@@ -60,6 +62,7 @@ func _ready() -> void:
 	_unlock_all_button.text = "Unlock All Attacks"
 	_unlock_all_button.pressed.connect(_on_unlock_all_pressed)
 	await get_tree().process_frame
+	_health_bar.pivot_offset = _health_bar.size * 0.5
 	_player = get_tree().get_first_node_in_group("player")
 	if _player == null:
 		_player = get_tree().current_scene.find_child("Player", true, false)
@@ -204,8 +207,24 @@ func _on_mana_pressed() -> void:
 
 func _on_health_changed(current: int, maximum: int) -> void:
 	_health_bar.texture = HP_TEXTURES[_bar_step(current, maximum)]
+	if _last_health >= 0 and current < _last_health:
+		_flash_health_bar()
+	_last_health = current
 	_damage_button.disabled = current <= 0
 	_revive_button.disabled = current > 0
+
+
+## A short red pulse and bump on the health bar whenever damage lands.
+func _flash_health_bar() -> void:
+	if _health_flash_tween and _health_flash_tween.is_valid():
+		_health_flash_tween.kill()
+	_health_bar.modulate = Color(1.0, 0.28, 0.28)
+	_health_bar.scale = Vector2(1.14, 1.14)
+	_health_flash_tween = create_tween()
+	_health_flash_tween.set_parallel(true)
+	_health_flash_tween.tween_property(_health_bar, "modulate", Color.WHITE, 0.45)
+	_health_flash_tween.tween_property(_health_bar, "scale", Vector2.ONE, 0.34) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _on_mana_changed(current: int, maximum: int) -> void:

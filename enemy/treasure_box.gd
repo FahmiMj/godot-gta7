@@ -1,8 +1,8 @@
 extends Area2D
 ## Reward dropped when a batch of enemies is cleared.
 ## Click the chest with the mouse, from anywhere: it bursts open in a golden glow and a
-## healing potion rises out. Click the potion to drink it, which restores the player's
-## health to full. Neither click needs the player to be anywhere near.
+## potion rises out. Click the potion to put it in the satchel, where it can be drunk
+## later. Neither click needs the player to be anywhere near.
 
 ## Emitted once, when the potion has been drunk.
 signal collected
@@ -10,6 +10,8 @@ signal collected
 ## The potion shown in this chest. The wave director sets it per wave; when left empty
 ## the potion from the scene (the original health potion) is used.
 var potion_texture: Texture2D
+## Inventory entry this chest's potion becomes when collected.
+@export var potion_id: StringName = &"potion_1"
 
 const GLOW: Script = preload("res://enemy/spawn_effect.gd")
 
@@ -31,16 +33,20 @@ func _ready() -> void:
 		_potion.texture = potion_texture
 	_chest_click.input_event.connect(_on_click_area_input.bind(&"chest"))
 	_potion_click.input_event.connect(_on_click_area_input.bind(&"potion"))
+	Inventory.changed.connect(_refresh_prompt)
 	_update_prompt()
 
 
 func _on_click_area_input(_viewport: Node, event: InputEvent, _shape: int, target: StringName) -> void:
 	if _taken or not _is_left_click(event):
 		return
-	if target == &"chest" and not _opened:
-		_open() # no distance check: the chest opens remotely, and only once
+	if target == &"chest":
+		if not _opened:
+			_open() # no distance check: the chest opens remotely, and only once
+		else:
+			_collect_potion() # a clean second click anywhere on the chest also works
 	elif target == &"potion" and _opened:
-		_drink_potion()
+		_collect_potion()
 
 
 func _is_left_click(event: InputEvent) -> bool:
@@ -51,34 +57,25 @@ func _open() -> void:
 	_opened = true
 	_potion.show()
 	_potion_click.get_node("CollisionShape2D").set_deferred("disabled", false)
-	_chest_click.get_node("CollisionShape2D").set_deferred("disabled", true)
 	_play_open_effect()
 	_update_prompt()
 
 
-func _drink_potion() -> void:
-	if not _drink(get_tree().get_first_node_in_group("player") as Node2D):
-		return # a dead hero cannot drink; the potion stays
-	_taken = true # one potion, one drink
+func _collect_potion() -> void:
+	if _taken:
+		return
+	if not Inventory.add_item(potion_id):
+		# Bag full: keep the potion here and tell the player why it stayed.
+		_prompt.text = "Bag is full"
+		_prompt.modulate = Color(1.0, 0.5, 0.5)
+		create_tween().tween_property(_prompt, "modulate", Color.WHITE, 0.6)
+		return
+	_taken = true # one potion, one pick-up
 	_potion.hide()
 	_potion_click.get_node("CollisionShape2D").set_deferred("disabled", true)
+	_chest_click.get_node("CollisionShape2D").set_deferred("disabled", true)
 	collected.emit()
 	queue_free()
-
-
-# Restores the player to full health through its own health system. Does nothing
-# (and keeps the potion) if the player is dead, since a dead hero must be revived.
-func _drink(player: Node2D) -> bool:
-	if player == null or not ("health" in player and "max_health" in player) or player.health <= 0:
-		return false
-	if player.has_method("heal"):
-		player.heal(player.max_health - player.health)
-	else:
-		# The Hero has no heal() yet: set its health and announce it on its own signal
-		# so health bars and the HUD update.
-		player.health = player.max_health
-		player.health_changed.emit(player.health, player.max_health)
-	return true
 
 
 # Chest pops, a golden flash and sparks burst out, and the potion rises from inside.
@@ -151,6 +148,11 @@ func _sparkles(amount: int, life: float, burst: float, v_min: float, v_max: floa
 
 func _update_prompt() -> void:
 	_prompt.visible = not _taken
-	_prompt.text = "Click the potion" if _opened else "Click to open"
+	_prompt.text = "Click to collect" if _opened else "Click to open"
 	_prompt.reset_size()
 	_prompt.position.x = -_prompt.size.x * _prompt.scale.x / 2.0
+
+
+func _refresh_prompt() -> void:
+	if not _taken:
+		_update_prompt()

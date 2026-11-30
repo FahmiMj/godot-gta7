@@ -22,6 +22,10 @@ const POTIONS: Array[Texture2D] = [
 	preload("res://assets/portions/wave_3.webp"),
 ]
 const SPAWN_EFFECT: Script = preload("res://enemy/spawn_effect.gd")
+const WAVE_SIGN: Script = preload("res://scripts/wave_sign.gd")
+const BOON_SCREEN: Script = preload("res://scripts/boon_screen.gd")
+## Inventory ids for the potion in each wave's chest, by wave order.
+const POTION_IDS: Array[StringName] = [&"potion_1", &"potion_2", &"potion_3"]
 ## One is offered after each chest except the last. Every boon stacks.
 const BOONS: Array[Dictionary] = [
 	{"id": &"power", "name": "Bloodthirst", "text": "All attacks +20% damage"},
@@ -68,16 +72,16 @@ var current_wave: int = 0
 var endless: bool = false
 
 var _alive: int = 0
-var _banner: Label
+var _wave_label: Label
 var _countdown: Label
-var _boon_layer: CanvasLayer
-var _boon_picked: bool = false
+var _sign: CanvasLayer
 var _run_active: bool = false
 var _finished: bool = false
 
 
 func _ready() -> void:
 	add_to_group("wave_spawner")
+	Inventory.clear()
 	_build_hud()
 	# Deferred so every spawn point has joined its group first.
 	_run_waves.call_deferred()
@@ -89,13 +93,12 @@ func _run_waves() -> void:
 		return
 	_run_active = true
 	_finished = false
-	_banner.text = ""
-	_banner.modulate.a = 0.0
 	var index := 0
 	while true:
 		current_wave += 1
 		await get_tree().create_timer(encounter_delay).timeout
 		_spawn_wave(WAVES[index])
+		_announce_wave(current_wave)
 		wave_started.emit(current_wave)
 		await wave_cleared
 		await chest_collected # the next wave never starts before the reward is taken
@@ -107,8 +110,7 @@ func _run_waves() -> void:
 		index = 0 if last else index + 1
 	_run_active = false
 	_finished = true
-	_banner.text = "ALL WAVES CLEARED!"
-	create_tween().tween_property(_banner, "modulate:a", 1.0, 0.6)
+	_sign.call("show_cleared")
 	all_waves_cleared.emit()
 
 
@@ -119,8 +121,6 @@ func enable_endless() -> void:
 		return
 	endless = true
 	if _finished and not _run_active:
-		_banner.text = ""
-		_banner.modulate.a = 0.0
 		_run_waves.call_deferred()
 
 
@@ -172,7 +172,9 @@ func _on_enemy_died(_points: int, enemy: Node2D) -> void:
 		chest_collected.emit(current_wave)
 		return
 	var box := treasure_scene.instantiate() as Node2D
-	box.set("potion_texture", POTIONS[mini(current_wave, POTIONS.size()) - 1])
+	var potion_index := mini(current_wave, POTIONS.size()) - 1
+	box.set("potion_texture", POTIONS[potion_index])
+	box.set("potion_id", POTION_IDS[mini(current_wave, POTION_IDS.size()) - 1])
 	# Spawner is a plain Node, so local position equals world position.
 	box.position = enemy.global_position
 	box.connect("collected", func() -> void: chest_collected.emit(current_wave))
@@ -183,7 +185,6 @@ func _on_enemy_died(_points: int, enemy: Node2D) -> void:
 
 ## Between waves: three random gifts, pick one. The game waits for the choice.
 func _offer_boon() -> void:
-	_boon_picked = false
 	var player := get_tree().get_first_node_in_group("player")
 	var unlocks: Array = []
 	var stats: Array = []
@@ -208,73 +209,57 @@ func _offer_boon() -> void:
 		choices.append(unlocks.pop_front())
 	choices.shuffle()
 
-	_boon_layer = CanvasLayer.new()
-	_boon_layer.layer = 30
-	add_child(_boon_layer)
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
 
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.0, 0.05, 0.72)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	_boon_layer.add_child(shade)
+	var screen = BOON_SCREEN.new()
+	screen.setup(choices)
+	layer.add_child(screen)
 
-	# Margin + centre containers keep the card on screen at any window size.
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
-	_boon_layer.add_child(margin)
-
-	var center := CenterContainer.new()
-	margin.add_child(center)
-
-	var screen_width := get_viewport().get_visible_rect().size.x
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(maxf(240.0, minf(560.0, screen_width - 32.0)), 0)
-	center.add_child(panel)
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
-
-	var title := Label.new()
-	title.text = "CHOOSE A BOON"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(0.92, 0.82, 1.0))
-	box.add_child(title)
-
-	var subtitle := Label.new()
-	subtitle.text = "The horde grows. Take one gift."
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 11)
-	subtitle.add_theme_color_override("font_color", Color(0.7, 0.65, 0.8))
-	box.add_child(subtitle)
-
-	for boon: Dictionary in choices:
-		var button := Button.new()
-		button.text = "%s  —  %s" % [boon["name"], boon["text"]]
-		button.custom_minimum_size = Vector2(0, 44)
-		button.add_theme_font_size_override("font_size", 13)
-		button.pressed.connect(_choose_boon.bind(boon["id"]))
-		box.add_child(button)
-
-	var chosen: StringName = await boon_chosen
+	var chosen: StringName = await screen.chosen
+	boon_chosen.emit(chosen)
 	if is_instance_valid(player) and player.has_method("apply_boon"):
 		player.apply_boon(chosen)
-	if is_instance_valid(_boon_layer):
-		_boon_layer.queue_free()
-	_boon_layer = null
+	if is_instance_valid(layer):
+		layer.queue_free()
 	await get_tree().process_frame
 
 
-func _choose_boon(id: StringName) -> void:
-	if _boon_picked:
+func _announce_wave(number: int) -> void:
+	_wave_label.text = "WAVE - %d" % number
+	_wave_label.modulate.a = 1.0
+	_flash_wave_label()
+	_sign.call("show_wave", number)
+	_flash_glyphs()
+
+
+func _flash_wave_label() -> void:
+	_wave_label.pivot_offset = Vector2(0.0, _wave_label.size.y * 0.5)
+	_wave_label.scale = Vector2(1.22, 1.22)
+	var tween := create_tween()
+	tween.tween_property(_wave_label, "scale", Vector2.ONE, 0.34) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Makes the carved hieroglyphs blaze for a moment as the summoning begins.
+func _flash_glyphs() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
 		return
-	_boon_picked = true
-	boon_chosen.emit(id)
+	for node_name in ["GlyphGlow", "CorridorGlyphs"]:
+		var glyph := scene.find_child(node_name, true, false) as CanvasItem
+		if glyph == null:
+			continue
+		var material := glyph.material as ShaderMaterial
+		if material == null:
+			continue
+		material.set_shader_parameter("flash", 1.0)
+		var tween := create_tween()
+		tween.tween_method(
+			func(value: float) -> void: material.set_shader_parameter("flash", value),
+			1.0, 0.0, 1.6
+		).set_ease(Tween.EASE_OUT)
 
 
 func _count_down() -> void:
@@ -285,13 +270,31 @@ func _count_down() -> void:
 	_countdown.modulate.a = 0.0
 
 
-# Top-centre, clear of the health and mana bars in the top-left corner and of the Hero.
+# Top-centre countdown, top-left wave number, and the hanging wave sign.
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
-	_banner = _make_label(layer, 30, 40)
 	_countdown = _make_label(layer, 16, 84)
+
+	_wave_label = Label.new()
+	_wave_label.anchor_left = 0.0
+	_wave_label.anchor_top = 0.0
+	_wave_label.anchor_right = 0.0
+	_wave_label.anchor_bottom = 0.0
+	_wave_label.offset_left = 14.0
+	_wave_label.offset_top = 84.0
+	_wave_label.offset_right = 300.0
+	_wave_label.offset_bottom = 120.0
+	_wave_label.add_theme_font_size_override("font_size", 18)
+	_wave_label.add_theme_color_override("font_color", Color(0.96, 0.82, 0.56))
+	_wave_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_wave_label.add_theme_constant_override("outline_size", 6)
+	_wave_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_wave_label)
+
+	_sign = WAVE_SIGN.new()
+	add_child(_sign)
 
 
 func _make_label(parent: Node, font_size: int, top: float) -> Label:
