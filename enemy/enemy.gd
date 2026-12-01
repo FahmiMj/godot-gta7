@@ -55,6 +55,11 @@ static var _slots_updated: int = -1000000
 ## True when the death art is an upright pose, so the body is tipped over instead.
 @export var death_tips_over: bool = false
 @export var skin_color: Color = Color(0.45, 0.62, 0.3)
+## Fraction of every hit that is shrugged off (0 = none, 0.5 = half). The damage
+## number shows what is left, which is exactly what the health bar loses.
+@export_range(0.0, 0.9) var damage_resistance: float = 0.0
+## Buffed (elite) enemy: drawn bigger and blood-tinted so the player can tell it apart.
+@export var elite: bool = false
 
 var is_dead: bool = false
 var state: StringName = STATE_IDLE
@@ -100,6 +105,11 @@ func _ready() -> void:
 	_sprite.frame_changed.connect(_on_frame_changed)
 	_sprite.animation_finished.connect(_on_animation_finished)
 	_slash.animation_finished.connect(_slash.hide)
+	if elite:
+		_sprite.scale *= 1.12
+		_sprite.modulate = Color(1.0, 0.72, 0.68)
+		hp_bar_height *= 1.12
+	_base_scale = _sprite.scale
 	_hp_bar = EnemyHpBar.attach(self, &"goblin", max_health, hp_bar_height)
 
 
@@ -151,10 +161,13 @@ func spawn_in(duration: float) -> void:
 
 
 func take_damage(amount: int) -> void:
-	if is_dead or _spawning:
+	if is_dead or _spawning or amount <= 0:
 		return
-	_health -= amount
+	var dealt := maxi(1, roundi(amount * (1.0 - damage_resistance)))
+	var lost := mini(dealt, _health)
+	_health -= dealt
 	_hp_bar.set_health(_health)
+	DamageNumber.show_at(get_parent(), global_position + Vector2(0, -hp_bar_height - 30.0), lost, self)
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	var away := Vector2.UP
 	if is_instance_valid(player):
@@ -354,7 +367,7 @@ func _walk_animation() -> StringName:
 func _try_attack(_player: Node2D) -> void:
 	# The timer is the cooldown: it starts with the swing, so a new swing can
 	# only begin once it has stopped. Damage lands later, in _on_frame_changed.
-	if not _attack_timer.is_stopped():
+	if not _attack_timer.is_stopped() or not AttackGate.try_claim():
 		return
 	_attack_timer.start()
 	_swinging = true

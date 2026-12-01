@@ -44,7 +44,7 @@ func _engage(target: Node2D, delta: float) -> void:
 				_set_state(STATE_IDLE)
 		return
 	_face(target)
-	if distance <= throw_range and _attack_timer.is_stopped():
+	if distance <= throw_range and _attack_timer.is_stopped() and AttackGate.try_claim():
 		_start_prepare()
 	elif distance > throw_range:
 		velocity = _steer(global_position.direction_to(target.global_position) * speed)

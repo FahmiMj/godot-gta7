@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://c4ghlsc7n8v2e" path="res://enemy/ghoul.tscn" id="1_base"]
+[ext_resource type="Texture2D" path="res://assets/ghoul_sprites/wave_4.webp" id="2_art"]
+
+[node name="GhoulWave4" instance=ExtResource("1_base")]
+
+[node name="Sprite" parent="Body" index="0"]
+position = Vector2(0, -92)
+scale = Vector2(0.17, 0.17)
+texture = ExtResource("2_art")
+
+[node name="Mouth" parent="Body" index="1"]
+position = Vector2(-14, -134)

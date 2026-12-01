@@ -15,6 +15,7 @@ const GOBLIN: PackedScene = preload("res://enemy/enemy.tscn")
 const SPEAR_GOBLIN: PackedScene = preload("res://enemy/spear_goblin.tscn")
 const HAMMER_GOBLIN: PackedScene = preload("res://enemy/hammer_goblin.tscn")
 const GHOUL: PackedScene = preload("res://enemy/ghoul.tscn")
+const GHOUL_WAVE_4: PackedScene = preload("res://enemy/ghoul_wave4.tscn")
 ## The potion in each wave's chest, by wave order.
 const POTIONS: Array[Texture2D] = [
 	preload("res://assets/portions/wave_1.webp"),
@@ -45,16 +46,48 @@ const BOONS: Array[Dictionary] = [
 ## with `stats` set on top of the scene's own defaults (anything left out keeps the
 ## default). Stats live inside their own wave's entry, so changing a later wave can
 ## never alter an earlier one.
+## Difficulty climbs wave by wave. Besides health and damage, enemies get shorter
+## cooldowns, more speed and reach, and `damage_resistance` (a share of every hit
+## shrugged off). Wave 4 is the elite wave: 4 buffed goblins + 3 buffed ghouls.
 const WAVES: Array = [
 	[
-		{"scene": GOBLIN, "count": 3, "stats": {"max_health": 30}, "color": Color(0.6, 0.25, 1.0), "ring_size": 210.0},
+		{"scene": GOBLIN, "count": 3, "color": Color(0.6, 0.25, 1.0), "ring_size": 210.0, "stats": {
+			"max_health": 60, "attack_damage": 12, "attack_cooldown": 0.85, "speed": 160.0,
+			"damage_resistance": 0.1}},
 	],
 	[
-		{"scene": SPEAR_GOBLIN, "count": 5, "stats": {"max_health": 15, "attack_damage": 20}, "color": Color(0.6, 0.25, 1.0), "ring_size": 210.0},
+		{"scene": SPEAR_GOBLIN, "count": 5, "color": Color(0.6, 0.25, 1.0), "ring_size": 210.0, "stats": {
+			"max_health": 45, "attack_damage": 22, "attack_cooldown": 1.6, "speed": 140.0,
+			"throw_range": 440.0, "projectile_speed": 640.0, "windup_time": 0.45,
+			"damage_resistance": 0.15}},
 	],
 	[
-		{"scene": HAMMER_GOBLIN, "count": 4, "stats": {"max_health": 60, "attack_damage": 30}, "color": Color(0.6, 0.25, 1.0), "ring_size": 260.0},
-		{"scene": GHOUL, "count": 2, "stats": {"max_health": 80}, "color": Color(0.95, 0.2, 0.4), "ring_size": 280.0},
+		{"scene": HAMMER_GOBLIN, "count": 4, "color": Color(0.6, 0.25, 1.0), "ring_size": 260.0, "stats": {
+			"max_health": 130, "attack_damage": 34, "attack_cooldown": 2.0, "speed": 105.0,
+			"jump_range": 380.0, "damage_resistance": 0.25, "stun_immunity": 0.8}},
+		{"scene": GHOUL, "count": 2, "color": Color(0.95, 0.2, 0.4), "ring_size": 280.0, "stats": {
+			"max_health": 160, "speed": 105.0, "scream_damage": 10, "scream_cooldown": 3.2,
+			"teleport_cooldown_min": 5.0, "teleport_cooldown_max": 7.0, "damage_resistance": 0.2}},
+	],
+	[
+		# 4 elite goblins: two sword brawlers keep up the pressure, a spear thrower and
+		# a hammer bruiser punish from range and with the telegraphed slam.
+		{"scene": GOBLIN, "count": 2, "color": Color(0.95, 0.15, 0.15), "ring_size": 230.0, "stats": {
+			"elite": true, "max_health": 150, "attack_damage": 16, "attack_cooldown": 0.75,
+			"speed": 190.0, "stun_time": 0.2, "stun_immunity": 1.0, "damage_resistance": 0.3}},
+		{"scene": SPEAR_GOBLIN, "count": 1, "color": Color(0.95, 0.15, 0.15), "ring_size": 230.0, "stats": {
+			"elite": true, "max_health": 120, "attack_damage": 26, "attack_cooldown": 1.3,
+			"speed": 160.0, "throw_range": 480.0, "projectile_speed": 720.0, "windup_time": 0.4,
+			"stun_time": 0.2, "stun_immunity": 1.0, "damage_resistance": 0.3}},
+		{"scene": HAMMER_GOBLIN, "count": 1, "color": Color(0.95, 0.15, 0.15), "ring_size": 290.0, "stats": {
+			"elite": true, "max_health": 240, "attack_damage": 40, "attack_cooldown": 1.7,
+			"speed": 125.0, "jump_range": 420.0, "stun_immunity": 1.2, "damage_resistance": 0.35}},
+		# 3 elite ghouls in the wave 4 art: they hit health as well as mana
+		{"scene": GHOUL_WAVE_4, "count": 3, "color": Color(0.95, 0.15, 0.15), "ring_size": 300.0, "stats": {
+			"elite": true, "max_health": 320, "speed": 130.0, "hover_distance": 150.0,
+			"scream_damage": 18, "scream_mp_drain": 25, "scream_cooldown": 2.6, "scream_windup": 0.6,
+			"scream_radius": 280.0, "teleport_cooldown_min": 4.0, "teleport_cooldown_max": 6.0,
+			"damage_resistance": 0.35}},
 	],
 ]
 

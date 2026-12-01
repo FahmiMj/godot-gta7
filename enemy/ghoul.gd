@@ -33,6 +33,14 @@ enum State { SPAWN, IDLE, WALK, WINDUP, SCREAM, TELEPORT_OUT, TELEPORT_IN, DEAD 
 @export var teleport_time: float = 0.4
 ## How far it lazily drifts from where it spawned while nothing is nearby.
 @export var wander_radius: float = 150.0
+## Health the scream takes from a Hero inside the radius (on top of the mana drain).
+@export var scream_damage: int = 0
+## Fraction of every hit that is shrugged off. The damage number shows what is left.
+@export_range(0.0, 0.9) var damage_resistance: float = 0.0
+## Buffed (elite) ghoul: drawn bigger and tinted.
+@export var elite: bool = false
+## Height of the HP bar above the ground.
+@export var hp_bar_height: float = 196.0
 
 const SHAKE_PIXELS: float = 7.0
 const HURT_SECONDS: float = 0.25
@@ -87,7 +95,10 @@ func _ready() -> void:
 		player.volume_db = -10.0 if key == &"ambient" else -4.0
 		add_child(player)
 		_sfx[key] = player
-	_hp_bar = EnemyHpBar.attach(self, &"ghoul", max_health, 196.0)
+	if elite:
+		_sprite.scale *= 1.1
+		_sprite.self_modulate = Color(1.0, 0.75, 0.9)
+	_hp_bar = EnemyHpBar.attach(self, &"ghoul", max_health, hp_bar_height)
 
 
 func _physics_process(delta: float) -> void:
@@ -116,7 +127,7 @@ func _physics_process(delta: float) -> void:
 						state = State.WALK
 					if _teleport_left <= 0.0 and _try_teleport(player):
 						pass
-					elif distance <= scream_radius and _cooldown_left <= 0.0:
+					elif distance <= scream_radius and _cooldown_left <= 0.0 and AttackGate.try_claim():
 						_set_state(State.WINDUP)
 			else:
 				velocity = _wander()
@@ -142,10 +153,13 @@ func _physics_process(delta: float) -> void:
 
 
 func take_damage(amount: int) -> void:
-	if is_dead or state == State.SPAWN:
+	if is_dead or state == State.SPAWN or amount <= 0:
 		return
-	_health -= amount
+	var dealt := maxi(1, roundi(amount * (1.0 - damage_resistance)))
+	var lost := mini(dealt, _health)
+	_health -= dealt
 	_hp_bar.set_health(_health)
+	DamageNumber.show_at(get_parent(), global_position + Vector2(0, -hp_bar_height - 30.0), lost, self)
 	CombatFx.burst(get_parent(), _sprite.global_position, SMOKE, 8, 0.4, 40.0, 120.0, Vector2.UP, 180.0, 60.0)
 	if _health <= 0:
 		_die()
@@ -226,6 +240,8 @@ func _scream(player: Node2D) -> void:
 	# One drain per scream, and only for a living Hero inside the radius.
 	if _is_alive(player) and global_position.distance_to(player.global_position) <= scream_radius:
 		_drain_mana(player)
+		if scream_damage > 0 and player.has_method("take_damage"):
+			player.take_damage(scream_damage)
 
 
 # The Hero has no public mana-drain method: lower its mana (never below 0) and

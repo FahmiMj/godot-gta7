@@ -70,7 +70,7 @@ func _engage(target: Node2D, delta: float) -> void:
 		return
 	_face(target)
 	var distance := global_position.distance_to(target.global_position)
-	if distance <= jump_range and _attack_timer.is_stopped():
+	if distance <= jump_range and _attack_timer.is_stopped() and AttackGate.try_claim():
 		_phase = &"windup"
 		_phase_left = windup_time
 		_set_state(STATE_PREPARE)
