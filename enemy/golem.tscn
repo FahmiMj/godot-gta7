@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://b4y8k14600n4l" path="res://enemy/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://enemy/golem.gd" id="2_script"]
+[ext_resource type="SpriteFrames" path="res://assets/golem_sprites/golem_wave5_frames.tres" id="3_frames"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_golem"]
+radius = 46.0
+
+[node name="Golem" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+outline_color = Color(0.85, 0.92, 1, 0.75)
+sprite_brightness = 1.3
+taunt_frames = null
+speed = 75.0
+max_health = 200
+points = 20
+attack_damage = 28
+attack_cooldown = 3.2
+slot_distance = 300.0
+separation_radius = 160.0
+hp_bar_height = 226.0
+walk_bob = 4.0
+skin_color = Color(0.5, 0.48, 0.45, 1)
+
+[node name="AnimatedSprite2D" parent="." index="0"]
+position = Vector2(0, -98)
+scale = Vector2(1.08, 1.08)
+texture_filter = 4
+sprite_frames = ExtResource("3_frames")
+animation = &"idle"
+
+[node name="CollisionShape2D" parent="." index="1"]
+shape = SubResource("CircleShape2D_golem")

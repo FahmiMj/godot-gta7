@@ -22,6 +22,7 @@ const SOUND_FRAME: int = 1
 ## The sides come first, so enemies fill left and right before the diagonals.
 const SLOT_ANGLES: Array[float] = [0.0, 180.0, -50.0, 230.0, 50.0, 130.0]
 const REASSIGN_MSEC: int = 300
+const OUTLINE: Shader = preload("res://enemy/outline.gdshader")
 
 ## Which slot each enemy holds. Shared by every enemy, refreshed a few times a second.
 static var _slots: Dictionary = {}
@@ -39,6 +40,9 @@ static var _slots_updated: int = -1000000
 ## Distance between the player and each enemy's standing slot. The art is about
 ## 110 px wide, so this keeps an enemy off the player's sprite while it swings.
 @export var slot_distance: float = 112.0
+## Turns this type's ring of standing spots, so two types sharing a fight
+## (golems and wolves) never stand on the same spots.
+@export var slot_angle_offset: float = 0.0
 ## Enemies closer than this push each other apart.
 @export var separation_radius: float = 56.0
 ## How long a hit freezes the enemy, and how long it then resists being frozen again.
@@ -60,6 +64,16 @@ static var _slots_updated: int = -1000000
 @export_range(0.0, 0.9) var damage_resistance: float = 0.0
 ## Buffed (elite) enemy: drawn bigger and blood-tinted so the player can tell it apart.
 @export var elite: bool = false
+## Art for this enemy when it differs from the scene's (e.g. a wave colour variant).
+@export var frames_override: SpriteFrames
+## HP bar style: &"goblin" (heart) or &"ghoul" (skull).
+@export var hp_skin: StringName = &"goblin"
+## Rim drawn around the sprite so dark art reads on the dark floor (alpha 0 = none),
+## and a brightness lift for the sprite itself.
+@export var outline_color: Color = Color(0, 0, 0, 0)
+@export var sprite_brightness: float = 1.0
+## Thickness of that rim, in texture pixels.
+@export var outline_width: float = 2.0
 
 var is_dead: bool = false
 var state: StringName = STATE_IDLE
@@ -94,6 +108,15 @@ var _last_taunt: StringName = &""
 
 
 func _ready() -> void:
+	if frames_override != null:
+		_sprite.sprite_frames = frames_override
+	if outline_color.a > 0.0 or sprite_brightness != 1.0:
+		var look := ShaderMaterial.new()
+		look.shader = OUTLINE
+		look.set_shader_parameter("outline_color", outline_color)
+		look.set_shader_parameter("brightness", sprite_brightness)
+		look.set_shader_parameter("width", outline_width)
+		_sprite.material = look
 	_health = max_health
 	_attack_timer.wait_time = attack_cooldown
 	add_to_group("enemies")
@@ -110,7 +133,7 @@ func _ready() -> void:
 		_sprite.modulate = Color(1.0, 0.72, 0.68)
 		hp_bar_height *= 1.12
 	_base_scale = _sprite.scale
-	_hp_bar = EnemyHpBar.attach(self, &"goblin", max_health, hp_bar_height)
+	_hp_bar = EnemyHpBar.attach(self, hp_skin, max_health, hp_bar_height)
 
 
 func _physics_process(delta: float) -> void:
@@ -151,6 +174,10 @@ func spawn_in(duration: float) -> void:
 	$CollisionShape2D.set_deferred("disabled", true)
 	modulate.a = 0.0
 	_sprite.scale = _base_scale * 0.7
+	# (a missing sheet must not abort here: the enemy would stay invisible and
+	# unhittable for ever, and its wave could never end)
+	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(&"spawn"):
+		_sprite.play(&"spawn") # its own rise-from-the-ground frames, where the art has them
 	var fade := create_tween().set_parallel(true)
 	fade.tween_property(self, "modulate:a", 1.0, duration * 0.45).set_delay(duration * 0.35)
 	fade.tween_property(_sprite, "scale", _base_scale, duration * 0.45).set_delay(duration * 0.35)
@@ -228,7 +255,7 @@ func _set_state(next: StringName) -> void:
 
 ## Combat behaviour while the player is in range. This is the Wave 1 melee goblin;
 ## the other variants override it.
-func _engage(target: Node2D, delta: float) -> void:
+func _engage(target: Node2D, _delta: float) -> void:
 	if _swinging:
 		return
 	if global_position.distance_to(target.global_position) <= attack_range and _at_slot(target):
@@ -259,7 +286,7 @@ func _is_alive(player: Node2D) -> bool:
 
 
 func _slot_world(player: Node2D, slot: int) -> Vector2:
-	return player.global_position + Vector2.from_angle(deg_to_rad(SLOT_ANGLES[slot])) * slot_distance
+	return player.global_position + Vector2.from_angle(deg_to_rad(SLOT_ANGLES[slot] + slot_angle_offset)) * slot_distance
 
 
 # Every enemy holds the free slot nearest to it. This is re-checked a few times a
@@ -481,18 +508,22 @@ func _apply_pose() -> void:
 # ---- death ----
 
 func _die() -> void:
+	_mark_dead()
+	await _death_animation()
+	queue_free()
+
+
+## Everything that makes the enemy stop counting: dead flag, `died` for the wave,
+## score, out of the enemy group, no collision, no HP bar. Set `announce` false to
+## keep it from telling the wave yet (a wolf that may still be revived).
+func _mark_dead(announce: bool = true) -> void:
 	is_dead = true
 	_set_state(STATE_DEAD)
 	_cancel_actions()
 	_reset_taunt()
 	_stun_left = 0.0
-	died.emit(points)
-	# Game autoload is optional for now: skip points if it is missing.
-	var game := get_node_or_null("/root/Game")
-	if game and game.has_method("add_score"):
-		game.add_score(points)
-
-	# No more fighting: out of the enemy group, no collision, no HP bar.
+	if announce:
+		_announce_death()
 	remove_from_group("enemies")
 	$CollisionShape2D.set_deferred("disabled", true)
 	_hp_bar.visible = false
@@ -500,6 +531,18 @@ func _die() -> void:
 	_sprite.offset = Vector2.ZERO
 	_sprite.rotation = 0.0
 	_sprite.scale = _base_scale
+
+
+func _announce_death() -> void:
+	died.emit(points)
+	# Game autoload is optional for now: skip points if it is missing.
+	var game := get_node_or_null("/root/Game")
+	if game and game.has_method("add_score"):
+		game.add_score(points)
+
+
+## The goblin fall: stagger, tip over or drop into the death pose, crumble, fade.
+func _death_animation() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	var side := 1.0 if not is_instance_valid(player) or global_position.x >= player.global_position.x else -1.0
 	_sprite.play("hurt") # staggers, then falls
@@ -517,4 +560,3 @@ func _die() -> void:
 	var fade := create_tween()
 	fade.tween_property(_sprite, "modulate:a", 0.0, 0.5)
 	await fade.finished
-	queue_free()

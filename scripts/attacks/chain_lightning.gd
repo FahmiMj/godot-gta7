@@ -25,7 +25,7 @@ func _draw() -> void:
 		draw_polyline(arc, Color(0.95, 0.98, 1.0, alpha), 2.0, true)
 
 		# one forked branch per hop keeps the bolt from looking like a rope
-		var middle := arc[arc.size() / 2]
+		var middle := arc[floori(arc.size() / 2.0)]
 		var fork_end := middle + Vector2.from_angle(randf() * TAU) * 34.0
 		draw_polyline(_jagged(middle, fork_end),
 				Color(0.8, 0.92, 1.0, alpha * 0.7), 1.5, true)

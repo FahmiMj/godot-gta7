@@ -9,6 +9,7 @@ signal wave_started(number: int)
 signal wave_cleared(number: int)
 signal chest_collected(number: int)
 signal all_waves_cleared
+signal sub_boss_spawned(boss: Node2D)
 signal boon_chosen(id: StringName)
 
 const GOBLIN: PackedScene = preload("res://enemy/enemy.tscn")
@@ -16,6 +17,10 @@ const SPEAR_GOBLIN: PackedScene = preload("res://enemy/spear_goblin.tscn")
 const HAMMER_GOBLIN: PackedScene = preload("res://enemy/hammer_goblin.tscn")
 const GHOUL: PackedScene = preload("res://enemy/ghoul.tscn")
 const GHOUL_WAVE_4: PackedScene = preload("res://enemy/ghoul_wave4.tscn")
+const GOLEM: PackedScene = preload("res://enemy/golem.tscn")
+const SHADOW_WOLF: PackedScene = preload("res://enemy/shadow_wolf.tscn")
+const FIRE_WRAITH: PackedScene = preload("res://enemy/fire_wraith.tscn")
+const SUB_BOSS: PackedScene = preload("res://enemy/wisp_golem.tscn")
 ## The potion in each wave's chest, by wave order.
 const POTIONS: Array[Texture2D] = [
 	preload("res://assets/portions/wave_1.webp"),
@@ -46,6 +51,20 @@ const BOONS: Array[Dictionary] = [
 ## with `stats` set on top of the scene's own defaults (anything left out keeps the
 ## default). Stats live inside their own wave's entry, so changing a later wave can
 ## never alter an earlier one.
+const WOLF_WHITE: SpriteFrames = preload("res://assets/wolf_sprites/wolf_white_frames.tres")
+## Dark rim for the pale wolves (the black ones get a light rim from their scene).
+const WOLF_WHITE_RIM: Color = Color(0.12, 0.08, 0.25, 0.9)
+const WOLF_W7: Dictionary = {
+	"max_health": 120, "speed": 265.0, "attack_damage": 22, "attack_cooldown": 1.8,
+	"leap_range": 330.0, "poison_time": 26.0, "poison_cut": 3.0, "revive_uses": 2,
+	"revive_health_ratio": 0.6, "damage_resistance": 0.2}
+const WOLF_W7_WHITE: Dictionary = {
+	"frames_override": WOLF_WHITE, "outline_color": WOLF_WHITE_RIM, "sprite_brightness": 1.0,
+	"revive_color": Color(0.75, 0.9, 1.0),
+	"max_health": 120, "speed": 265.0, "attack_damage": 22, "attack_cooldown": 1.8,
+	"leap_range": 330.0, "poison_time": 26.0, "poison_cut": 3.0, "revive_uses": 2,
+	"revive_health_ratio": 0.6, "damage_resistance": 0.2}
+
 ## Difficulty climbs wave by wave. Besides health and damage, enemies get shorter
 ## cooldowns, more speed and reach, and `damage_resistance` (a share of every hit
 ## shrugged off). Wave 4 is the elite wave: 4 buffed goblins + 3 buffed ghouls.
@@ -89,6 +108,61 @@ const WAVES: Array = [
 			"scream_radius": 280.0, "teleport_cooldown_min": 4.0, "teleport_cooldown_max": 6.0,
 			"damage_resistance": 0.35}},
 	],
+	# ---- Wave 5: golems + poisonous shadow wolves ----
+	[
+		{"scene": GOLEM, "count": 4, "scatter": true, "color": Color(0.35, 0.7, 1.0), "ring_size": 300.0, "stats": {
+			"quake_shake": 18.0, "max_health": 200, "speed": 75.0, "damage_resistance": 0.25, "attack_cooldown": 3.2,
+			"quake_radius": 260.0, "quake_damage": 28, "quake_windup": 1.0}},
+		# black wolves (the scene's own art)
+		{"scene": SHADOW_WOLF, "count": 2, "scatter": true, "color": Color(0.5, 0.25, 0.9), "ring_size": 240.0, "stats": {
+			"max_health": 90, "speed": 230.0, "attack_damage": 14, "attack_cooldown": 2.4,
+			"poison_time": 30.0, "poison_cut": 3.0, "revive_uses": 0, "damage_resistance": 0.1}},
+	],
+	# ---- Wave 6: wider quakes, harder bites, one revival per wolf, red wisps ----
+	[
+		{"scene": GOLEM, "count": 3, "scatter": true, "color": Color(0.35, 0.7, 1.0), "ring_size": 300.0, "stats": {
+			"frames_override": preload("res://assets/golem_sprites/golem_wave6_frames.tres"), "quake_shake": 24.0,
+			"max_health": 240, "speed": 82.0, "damage_resistance": 0.3, "attack_cooldown": 3.0,
+			"quake_radius": 320.0, "quake_damage": 36, "quake_windup": 1.0}},
+		# white wolves
+		{"scene": SHADOW_WOLF, "count": 3, "scatter": true, "color": Color(0.85, 0.85, 1.0), "ring_size": 240.0, "stats": {
+			"frames_override": WOLF_WHITE, "outline_color": WOLF_WHITE_RIM, "sprite_brightness": 1.0,
+			"revive_color": Color(0.75, 0.9, 1.0), "max_health": 110, "speed": 250.0, "attack_damage": 18, "attack_cooldown": 2.0,
+			"leap_range": 310.0, "poison_time": 28.0, "poison_cut": 3.0,
+			"revive_uses": 1, "revive_health_ratio": 0.5, "damage_resistance": 0.15}},
+		# red wisps (the scene's own art): they drain mana only
+		{"scene": FIRE_WRAITH, "count": 2, "scatter": true, "color": Color(1.0, 0.3, 0.15), "ring_size": 260.0, "stats": {
+			"max_health": 160, "attack_cooldown": 2.0, "bolt_speed": 520.0, "mana_drain": 15,
+			# power-up: one fan of 5
+			"volley_fans": 1, "volley_bolts": 5, "volley_spread_degrees": 56.0, "volley_speed": 430.0,
+			"volley_mana_drain": 8, "volley_cooldown": 9.0,
+			"burst_radius": 170.0, "burst_mana_drain": 30, "burst_windup": 0.8, "damage_resistance": 0.25}},
+	],
+	# ---- Wave 7: regenerating golems, double-reviving wolves, green wisps ----
+	[
+		# "sub_boss": appears only once every enemy of this wave is permanently dead
+		{"scene": GOLEM, "sub_boss": SUB_BOSS, "count": 4, "scatter": true, "color": Color(1.0, 0.25, 0.2), "ring_size": 300.0, "stats": {
+			"frames_override": preload("res://assets/golem_sprites/golem_wave7_frames.tres"), "quake_shake": 30.0,
+			"quake_color": Color(1.0, 0.35, 0.2), "max_health": 240, "speed": 85.0,
+			"damage_resistance": 0.3, "attack_cooldown": 2.8, "quake_radius": 340.0,
+			"quake_damage": 40, "quake_windup": 0.95,
+			"regenerates": true, "phase_two_health": 200, "phase_two_power": 1.25, "regen_time": 2.4}},
+		# 2 black + 2 white wolves: one pack, same AI, two looks
+		{"scene": SHADOW_WOLF, "count": 2, "scatter": true, "color": Color(0.5, 0.25, 0.9), "ring_size": 240.0, "stats": WOLF_W7},
+		{"scene": SHADOW_WOLF, "count": 2, "scatter": true, "color": Color(0.85, 0.85, 1.0), "ring_size": 240.0, "stats": WOLF_W7_WHITE},
+		{"scene": FIRE_WRAITH, "count": 4, "scatter": true, "color": Color(0.4, 1.0, 0.3), "ring_size": 260.0, "stats": {
+			"frames_override": preload("res://assets/wisp_sprites/wraith_wave7_frames.tres"),
+			"bolt_texture": preload("res://assets/wisp_sprites/wraith_wave7_bolt.png"),
+			"flame_color": Color(0.45, 1.0, 0.3), "outline_color": Color(0.75, 1.0, 0.7, 0.9),
+			"skin_color": Color(0.2, 0.6, 0.2), "max_health": 190, "mana_drain": 22,
+			"attack_cooldown": 1.7, "bolt_speed": 680.0, "bolt_lead": 0.6,
+			# second ability: the health fireball (wave 7's green wisps only)
+			"fireball_damage": 18, "fireball_cooldown": 6.0, "fireball_speed": 430.0,
+			# power-up: three wide fans of 8, sweeping back and forth
+			"volley_fans": 3, "volley_bolts": 8, "volley_spread_degrees": 120.0, "volley_speed": 500.0,
+			"volley_bolt_gap": 0.06, "volley_fan_gap": 0.35, "volley_mana_drain": 9, "volley_cooldown": 8.0,
+			"burst_radius": 210.0, "burst_mana_drain": 45, "burst_windup": 0.8, "damage_resistance": 0.3}},
+	],
 ]
 
 @export var treasure_scene: PackedScene
@@ -101,12 +175,24 @@ const WAVES: Array = [
 @export var spawn_duration: float = 1.3
 ## Seconds shown in the countdown after the chest reward is collected.
 @export var next_wave_countdown: int = 5
+## Scattered spawns (waves 5-7): distance band from the arena centre, minimum gap
+## between two enemies, and minimum distance from the Hero.
+@export var scatter_min_radius: float = 260.0
+@export var scatter_max_radius: float = 820.0
+@export var scatter_gap: float = 280.0
+@export var scatter_hero_gap: float = 360.0
+## Quiet moment between the last enemy falling and the sub-boss assembling.
+@export var sub_boss_delay: float = 1.6
+## Wave the run starts at (1 = from the beginning). Handy for testing later waves.
+@export_range(1, 7) var first_wave: int = 1
 
 var current_wave: int = 0
 ## Temporary debug switch: keep cycling the wave list instead of stopping after WAVES.
 var endless: bool = false
 
 var _alive: int = 0
+## The sub-boss still owed to the running wave (null once summoned, or if none).
+var _pending_boss: PackedScene
 var _wave_label: Label
 var _countdown: Label
 var _sign: CanvasLayer
@@ -128,7 +214,9 @@ func _run_waves() -> void:
 		return
 	_run_active = true
 	_finished = false
-	var index := 0
+	var index := clampi(first_wave, 1, WAVES.size()) - 1
+	if current_wave == 0:
+		current_wave = index
 	while true:
 		current_wave += 1
 		var player := get_tree().get_first_node_in_group("player")
@@ -163,21 +251,76 @@ func enable_endless() -> void:
 
 
 func _spawn_wave(groups: Array) -> void:
+	_pending_boss = (groups[0] as Dictionary).get("sub_boss")
 	var points := get_tree().get_nodes_in_group("spawn_points")
 	points.shuffle()
 	var total := 0
 	for group: Dictionary in groups:
 		total += group["count"]
+	if bool(groups[0].get("scatter", false)):
+		_spawn_scattered(groups, points)
+		return
 	# Each enemy gets its own marker. Only when there are more enemies than markers
 	# does one share, and then it starts spawn_spread away.
 	var i := 0
 	for group: Dictionary in groups:
 		for n in group["count"]:
 			var point: Node2D = points[i % points.size()]
-			var lap := i / points.size()
+			var lap := floori(float(i) / points.size()) # how many times round the markers
 			var spot := point.global_position + Vector2.RIGHT.rotated(TAU * i / total) * spawn_spread * lap
 			_spawn_one(group, spot)
 			i += 1
+
+
+## Big waves: every enemy gets its own spot, spread over the arena around the spawn
+## markers. Spots are kept apart from each other and from the Hero, inside the walls
+## (a clear line from the arena centre) and on open ground. The order is shuffled so
+## each type ends up mixed around the room rather than in one corner.
+func _spawn_scattered(groups: Array, points: Array) -> void:
+	var entries: Array = []
+	for group: Dictionary in groups:
+		for n in group["count"]:
+			entries.append(group)
+	entries.shuffle()
+	var spots := _scatter_spots(entries.size(), points)
+	for k in entries.size():
+		_spawn_one(entries[k], spots[k])
+
+
+func _scatter_spots(count: int, points: Array) -> Array[Vector2]:
+	var centre := Vector2.ZERO
+	for point: Node2D in points:
+		centre += point.global_position
+	centre /= maxf(1.0, points.size())
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var hero := player.global_position if player != null else centre
+	var exclude: Array[RID] = []
+	if player is CollisionObject2D:
+		exclude.append((player as CollisionObject2D).get_rid())
+	var spots: Array[Vector2] = []
+	var gap := scatter_gap
+	var tries := 0
+	while spots.size() < count:
+		tries += 1
+		if tries % 60 == 0:
+			gap *= 0.85 # the room is crowded: accept slightly closer neighbours
+		var spot := CombatFx.free_spot(get_viewport().world_2d, centre, scatter_min_radius, scatter_max_radius,
+				60.0, hero, scatter_hero_gap, exclude)
+		if spot == Vector2.INF:
+			if tries > 600: # never hang: fall back to the old ring around a marker
+				spot = centre + Vector2.from_angle(TAU * spots.size() / count) * scatter_min_radius
+			else:
+				continue
+		var clear := tries > 600
+		if not clear:
+			clear = true
+			for other in spots:
+				if other.distance_to(spot) < gap:
+					clear = false
+					break
+		if clear:
+			spots.append(spot)
+	return spots
 
 
 func _spawn_one(group: Dictionary, spot: Vector2) -> void:
@@ -204,6 +347,12 @@ func _on_enemy_died(_points: int, enemy: Node2D) -> void:
 	_alive -= 1
 	if _alive > 0:
 		return
+	if _pending_boss != null:
+		var boss := _pending_boss
+		_pending_boss = null # summoned exactly once
+		_alive = 1 # held for it from this moment, so the wave cannot end meanwhile
+		_summon_sub_boss.call_deferred(boss)
+		return
 	# Last enemy of the wave: only now does the chest appear, where it fell.
 	if treasure_scene == null:
 		wave_cleared.emit(current_wave)
@@ -219,6 +368,22 @@ func _on_enemy_died(_points: int, enemy: Node2D) -> void:
 	# Deferred: the enemy dies mid-physics, where new Area2Ds can't be added yet.
 	add_child.call_deferred(box)
 	wave_cleared.emit(current_wave)
+
+
+## The whole wave is dead: a breath of quiet, then the sub-boss assembles on open
+## ground well away from the Hero. Its death is what ends the wave.
+func _summon_sub_boss(scene: PackedScene) -> void:
+	_countdown.text = "THE STONES ARE STIRRING..."
+	_countdown.modulate.a = 1.0
+	await get_tree().create_timer(sub_boss_delay).timeout
+	var spot := _scatter_spots(1, get_tree().get_nodes_in_group("spawn_points"))[0]
+	var boss := scene.instantiate() as Node2D
+	add_child(boss)
+	boss.global_position = spot
+	boss.call("spawn_in", spawn_duration)
+	boss.connect("died", _on_enemy_died.bind(boss))
+	create_tween().tween_property(_countdown, "modulate:a", 0.0, 1.5)
+	sub_boss_spawned.emit(boss)
 
 
 ## Between waves: three random gifts, pick one. The game waits for the choice.

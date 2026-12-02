@@ -311,4 +311,4 @@ func _on_mana_changed(current: int, maximum: int) -> void:
 static func _bar_step(current: int, maximum: int) -> int:
 	if maximum <= 0 or current <= 0:
 		return 0
-	return clampi(int((current * 10 + maximum - 1) / maximum), 0, 10)
+	return clampi(ceili(current * 10.0 / maximum), 0, 10)

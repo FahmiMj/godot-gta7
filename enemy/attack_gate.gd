@@ -17,3 +17,19 @@ static func try_claim() -> bool:
 		return false
 	_last_msec = now
 	return true
+
+
+## Minimum time between two heavy (area) attacks: earthquakes and flame bursts.
+const HEAVY_GAP_MSEC: int = 900
+
+static var _last_heavy_msec: int = -100000
+
+
+## Like try_claim(), but for the big area attacks, which are also kept apart from each
+## other so the Hero never has to escape two of them at once.
+static func try_claim_heavy() -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _last_heavy_msec < HEAVY_GAP_MSEC or not try_claim():
+		return false
+	_last_heavy_msec = now
+	return true

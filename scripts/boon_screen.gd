@@ -120,8 +120,8 @@ func _build() -> void:
 
 
 func _build_decor() -> void:
-	var size := _view_size()
-	var centre := size * 0.5
+	var view := _view_size()
+	var centre := view * 0.5
 
 	var halo := Sprite2D.new()
 	halo.texture = GLOW.glow_texture()
@@ -146,17 +146,17 @@ func _build_decor() -> void:
 	for side in [-1.0, 1.0]:
 		var skull := Sprite2D.new()
 		skull.texture = SKULL
-		skull.position = Vector2(centre.x + side * size.x * 0.37, centre.y)
+		skull.position = Vector2(centre.x + side * view.x * 0.37, centre.y)
 		skull.scale = Vector2.ONE * 1.2
 		skull.modulate = Color(0.78, 0.88, 1.0, 0.95)
 		_decor.add_child(skull)
 		_bob(skull, skull.position, 26.0, 1.8, 0.35 if side > 0.0 else 0.0)
 
 	var flame_spots := [
-		Vector2(size.x * 0.09, size.y * 0.88),
-		Vector2(size.x * 0.91, size.y * 0.88),
-		Vector2(size.x * 0.2, size.y * 0.94),
-		Vector2(size.x * 0.8, size.y * 0.94),
+		Vector2(view.x * 0.09, view.y * 0.88),
+		Vector2(view.x * 0.91, view.y * 0.88),
+		Vector2(view.x * 0.2, view.y * 0.94),
+		Vector2(view.x * 0.8, view.y * 0.94),
 	]
 	for i in flame_spots.size():
 		_decor.add_child(_make_flame(flame_spots[i], 1.1 if i < 2 else 0.85))
@@ -167,9 +167,9 @@ func _build_decor() -> void:
 	embers.amount = 54
 	embers.lifetime = 4.2
 	embers.preprocess = 3.0
-	embers.position = Vector2(centre.x, size.y + 30.0)
+	embers.position = Vector2(centre.x, view.y + 30.0)
 	embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	embers.emission_rect_extents = Vector2(size.x * 0.62, 30.0)
+	embers.emission_rect_extents = Vector2(view.x * 0.62, 30.0)
 	embers.direction = Vector2.UP
 	embers.spread = 16.0
 	embers.gravity = Vector2(0.0, -16.0)
@@ -182,13 +182,13 @@ func _build_decor() -> void:
 	embers.emitting = true
 
 
-func _make_flame(at: Vector2, size: float) -> Sprite2D:
+func _make_flame(at: Vector2, flame_scale: float) -> Sprite2D:
 	var flame := Sprite2D.new()
 	flame.texture = FLAME
 	flame.hframes = 6
 	flame.offset = Vector2(0.0, -80.0)
 	flame.position = at
-	flame.scale = Vector2.ONE * size
+	flame.scale = Vector2.ONE * flame_scale
 	flame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	flame.set_script(FLAME_SCRIPT)
 	flame.set("fps", 9.0)

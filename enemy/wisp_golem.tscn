@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://b4y8k14600n4l" path="res://enemy/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://enemy/wisp_golem.gd" id="2_script"]
+[ext_resource type="SpriteFrames" path="res://assets/sub_boss/hybrid_frames.tres" id="3_frames"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hybrid"]
+radius = 58.0
+
+[node name="WispGolem" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+taunt_frames = null
+sprite_brightness = 1.08
+outline_color = Color(1, 0.55, 0.2, 0.55)
+outline_width = 2.0
+speed = 90.0
+max_health = 900
+points = 100
+damage_resistance = 0.2
+separation_radius = 150.0
+hp_bar_height = 268.0
+skin_color = Color(0.36, 0.31, 0.3, 1)
+
+[node name="AnimatedSprite2D" parent="." index="0"]
+position = Vector2(0, -122)
+scale = Vector2(1.5, 1.5)
+texture_filter = 4
+sprite_frames = ExtResource("3_frames")
+animation = &"idle"
+
+[node name="CollisionShape2D" parent="." index="1"]
+shape = SubResource("CircleShape2D_hybrid")

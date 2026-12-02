@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://b4y8k14600n4l" path="res://enemy/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://enemy/fire_wraith.gd" id="2_script"]
+[ext_resource type="SpriteFrames" path="res://assets/wisp_sprites/wraith_wave6_frames.tres" id="3_frames"]
+[ext_resource type="Texture2D" path="res://assets/wisp_sprites/wraith_wave6_bolt.png" id="4_bolt"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_wraith"]
+radius = 34.0
+
+[node name="FireWraith" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+outline_color = Color(1, 0.85, 0.6, 0.9)
+outline_width = 4.0
+sprite_brightness = 1.18
+taunt_frames = null
+bolt_texture = ExtResource("4_bolt")
+hp_skin = &"goblin"
+speed = 120.0
+max_health = 160
+points = 18
+attack_cooldown = 2.0
+separation_radius = 150.0
+hp_bar_height = 242.0
+skin_color = Color(0.7, 0.25, 0.15, 1)
+
+[node name="AnimatedSprite2D" parent="." index="0"]
+position = Vector2(0, -125)
+scale = Vector2(1.06, 1.06)
+texture_filter = 4
+sprite_frames = ExtResource("3_frames")
+animation = &"idle"
+
+[node name="CollisionShape2D" parent="." index="1"]
+shape = SubResource("CircleShape2D_wraith")

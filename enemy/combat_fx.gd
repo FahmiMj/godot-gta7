@@ -154,3 +154,29 @@ class ShockRing extends Node2D:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.6)) # flattened: it lies on the ground
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(1.0, 0.75, 0.4, 0.85 * (1.0 - k)), 6.0 * (1.0 - k) + 2.0)
 		draw_arc(Vector2.ZERO, r * 0.7, 0.0, TAU, 48, Color(1.0, 0.5, 0.2, 0.5 * (1.0 - k)), 3.0)
+
+
+## A free spot `min_r`..`max_r` from `center`: reachable from it in a straight line
+## (no wall between, so never outside the arena), not inside any body on `mask`, and
+## at least `keep_away` from `avoid` (the Hero). Vector2.INF when none is found.
+static func free_spot(world: World2D, center: Vector2, min_r: float, max_r: float, radius: float,
+		avoid: Vector2, keep_away: float, exclude: Array[RID] = [], mask: int = 1 | 4) -> Vector2:
+	var space := world.direct_space_state
+	var circle := CircleShape2D.new()
+	circle.radius = radius
+	for attempt in 14:
+		var spot := center + Vector2.from_angle(randf() * TAU) * randf_range(min_r, max_r)
+		if spot.distance_to(avoid) < keep_away:
+			continue
+		var ray := PhysicsRayQueryParameters2D.create(center, spot, 1, exclude)
+		if not space.intersect_ray(ray).is_empty():
+			continue
+		var query := PhysicsShapeQueryParameters2D.new()
+		query.shape = circle
+		query.transform = Transform2D(0.0, spot)
+		query.collision_mask = mask
+		query.exclude = exclude
+		if not space.intersect_shape(query, 1).is_empty():
+			continue
+		return spot
+	return Vector2.INF

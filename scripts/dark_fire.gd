@@ -48,9 +48,9 @@ static func glow_texture() -> Texture2D:
 
 
 static func additive_material() -> CanvasItemMaterial:
-	var material := CanvasItemMaterial.new()
-	material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	return material
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return additive
 
 
 ## Aims the ball at a world-space point and optionally locks onto a body.

@@ -361,10 +361,10 @@ func _animate() -> void:
 			lean = clampf(velocity.x / speed, -1.0, 1.0) * 0.12
 		State.WINDUP:
 			current_animation = &"scream"
-			var ready := clampf(_state_time / scream_windup, 0.0, 1.0)
-			offset = Vector2(sin(_clock * 60.0), cos(_clock * 53.0)) * lerpf(1.0, 3.0, ready)
-			stretch = Vector2.ONE * (1.0 + 0.04 * ready)
-			tint = Color.WHITE.lerp(Color(1.0, 0.55, 0.85), ready)
+			var charge := clampf(_state_time / scream_windup, 0.0, 1.0)
+			offset = Vector2(sin(_clock * 60.0), cos(_clock * 53.0)) * lerpf(1.0, 3.0, charge)
+			stretch = Vector2.ONE * (1.0 + 0.04 * charge)
+			tint = Color.WHITE.lerp(Color(1.0, 0.55, 0.85), charge)
 		State.SCREAM:
 			current_animation = &"scream"
 			var fade := 1.0 - clampf(_state_time / scream_duration, 0.0, 1.0)

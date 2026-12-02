@@ -581,9 +581,9 @@ func _flash_step() -> void:
 	_flash_stepping = false
 
 
-## Damages every enemy whose center is within range and roughly in front of the
+## Damages every enemy whose center is within reach and roughly in front of the
 ## player (used for the melee punch). Returns how many it hit.
-func _hit_enemies_in_front(damage: int, range: float) -> int:
+func _hit_enemies_in_front(damage: int, reach: float) -> int:
 	var forward := _facing_vector()
 	var origin := global_position
 	var hits := 0
@@ -591,7 +591,7 @@ func _hit_enemies_in_front(damage: int, range: float) -> int:
 		if not is_instance_valid(enemy) or not enemy.has_method("take_damage"):
 			continue
 		var to: Vector2 = enemy.global_position - origin
-		if to.length() > range:
+		if to.length() > reach:
 			continue
 		if to.dot(forward) < -16.0:
 			continue
