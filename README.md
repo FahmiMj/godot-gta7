@@ -81,6 +81,20 @@ If it doesn't work, close it and open it again. That's the whole debugging strat
 
 ---
 
+## 📱 Android
+
+The `mobile-support` branch ships a phone build: virtual joystick, 12 ability
+buttons, the Mobile renderer, and an Android export preset.
+
+```bash
+godot --headless --path . --import
+godot --headless --path . --export-debug "Android" build/android/godot-gta7.apk
+```
+
+SDK setup, on-device controls and limitations live in [MOBILE.md](MOBILE.md).
+
+---
+
 ## ❓ FAQ
 
 <details>

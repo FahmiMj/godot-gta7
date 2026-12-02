@@ -14,10 +14,12 @@ config/name="godot-gta7"
 run/main_scene="res://flat_map.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+config/version="0.1.0"
 
 [autoload]
 
 Inventory="*res://scripts/inventory.gd"
+TouchUI="*res://scripts/touch_controls.gd"
 
 [display]
 
@@ -27,6 +29,12 @@ window/size/mode=3
 window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=false
 
 [input]
 
@@ -112,4 +120,11 @@ shockwave={
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+; Desktop keeps Forward+; Android gets the Mobile renderer, with an OpenGL 3
+; fallback for devices whose Vulkan driver is missing or too old.
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=true
+; Android GPUs cannot use S3TC/BPTC. Import textures with ETC2/ASTC as well.
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)

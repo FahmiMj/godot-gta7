@@ -55,6 +55,10 @@ const HAND_OFFSET := Vector2(64.0, -71.0)
 const WALL_MASK: int = 1
 ## How far from the cursor dark fire looks for a body to lock onto, in pixels.
 const DARK_FIRE_LOCK_RANGE: float = 4096.0
+## Touch controls auto-aim: how far away an enemy still counts as a target, and
+## how far ahead of the Hero to aim when nothing is in sight.
+const MOBILE_AIM_RANGE: float = 900.0
+const MOBILE_FALLBACK_AIM: float = 240.0
 
 @export var speed: float = 400.0
 @export var max_health: int = 200
@@ -190,6 +194,9 @@ var _footstep_timer: float = 0.0
 var _wave_number: int = 1
 var _strength_until: int = 0
 var _speed_until: int = 0
+## Movement pushed by the on-screen joystick, in the same -1..1 space as
+## Input.get_vector(). Stays zero on desktop.
+var touch_move: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -242,6 +249,8 @@ func _physics_process(delta: float) -> void:
 	_regenerate(delta)
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	# Touch and keyboard share the same axis; clamp so a diagonal is never faster.
+	input_dir = (input_dir + touch_move).limit_length(1.0)
 
 	# planting the feet mid-swing is what sells the punch
 	if _melee_attacking:
@@ -492,6 +501,56 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cast_blood_pact()
 
 
+## Axis from the on-screen joystick. Called by the TouchUI autoload every frame.
+func set_touch_move(value: Vector2) -> void:
+	touch_move = value.limit_length(1.0)
+
+
+## Fires one ability from a touch button. Touch has no cursor, so aim at the
+## nearest enemy; with nothing in sight, cast ahead of the Hero instead.
+func mobile_action(id: StringName) -> void:
+	if _dead or _spawning:
+		return
+	var aim := mobile_aim_point()
+	match id:
+		&"melee":
+			if _melee_cooldown_left <= 0.0 and not _casting and not _melee_attacking:
+				_face_toward(aim)
+				_melee_attack()
+		&"attack":
+			if _attack_cooldown_left <= 0.0 and not _casting and _spend_mana(mana_cost):
+				_attack_at(aim)
+		&"flash":
+			if not _flash_stepping and _cooldown_left(&"flash") <= 0.0:
+				_flash_step()
+		&"snare":
+			_cast_rune_snare(aim)
+		&"nova":
+			_cast_eclipse_nova()
+		&"lance":
+			_cast_void_lance_at(aim)
+		&"hex":
+			_cast_chain_hex()
+		&"orbs":
+			_cast_shadow_orbs()
+		&"gravity":
+			_cast_gravity_well_at(aim)
+		&"lightning":
+			_cast_chain_lightning()
+		&"shockwave":
+			_cast_shockwave()
+		&"pact":
+			_cast_blood_pact()
+
+
+## World point touch spells aim at: the closest living enemy, else ahead.
+func mobile_aim_point() -> Vector2:
+	var enemy := Combat.nearest(get_tree(), global_position, MOBILE_AIM_RANGE)
+	if enemy != null:
+		return enemy.global_position
+	return global_position + _facing_vector() * MOBILE_FALLBACK_AIM
+
+
 func take_damage(amount: int) -> void:
 	if _dead or _reviving or _spawning:
 		return
@@ -704,15 +763,22 @@ func _melee_attack() -> void:
 
 ## Plays the conjure animation and releases the ball when the hand is thrust out.
 func _attack() -> void:
+	_attack_at(get_global_mouse_position(), true)
+
+
+## Same cast, but with the target chosen before the animation starts: the mouse
+## path passes the cursor, the touch path passes the auto-aim point. `live_mouse`
+## keeps the desktop habit of re-reading the cursor at the moment of release.
+func _attack_at(target: Vector2, live_mouse: bool = false) -> void:
 	_casting = true
 	_attack_cooldown_left = attack_cooldown
 
-	var aim := get_global_mouse_position() - global_position
+	var aim := target - global_position
 	sprite.flip_h = aim.x < -4.0
 
 	sprite.play("cast")
 	await sprite.animation_finished
-	_throw_dark_fire(_hand_position())
+	_throw_dark_fire(_hand_position(), get_global_mouse_position() if live_mouse else target)
 
 	sprite.play("cast_recover")
 	await sprite.animation_finished
@@ -725,9 +791,8 @@ func _hand_position() -> Vector2:
 	return global_position + Vector2(-HAND_OFFSET.x if sprite.flip_h else HAND_OFFSET.x, HAND_OFFSET.y)
 
 
-func _throw_dark_fire(spawn_position: Vector2) -> void:
-	var cursor := get_global_mouse_position()
-	var target := cursor
+func _throw_dark_fire(spawn_position: Vector2, target_point: Vector2) -> void:
+	var target := target_point
 	if target.distance_to(spawn_position) < 8.0:
 		target = spawn_position + _facing_vector() * 100.0
 
@@ -737,7 +802,7 @@ func _throw_dark_fire(spawn_position: Vector2) -> void:
 	fire.damage = _attack_power(dark_fire_damage)
 	# The blast reaches as far as the punch, so E clears a small pack.
 	fire.blast_radius = melee_range
-	fire.setup(target, _dark_fire_lock(cursor))
+	fire.setup(target, _dark_fire_lock(target_point))
 
 
 ## The enemy closest to the cursor that the next dark fire homes onto.
@@ -853,9 +918,14 @@ func _cast_eclipse_nova() -> void:
 
 ## R - Void Lance: a piercing beam toward the cursor.
 func _cast_void_lance() -> void:
+	_cast_void_lance_at(get_global_mouse_position())
+
+
+## The same lance aimed at an explicit world point (used by touch controls).
+func _cast_void_lance_at(target: Vector2) -> void:
 	if not _begin_ability(&"lance", lance_mana_cost, lance_cooldown):
 		return
-	var aim := get_global_mouse_position() - global_position
+	var aim := target - global_position
 	var direction := aim.normalized() if aim.length_squared() > 16.0 else _facing_vector()
 	_face_toward(global_position + direction)
 	var lance := VOID_LANCE.new()
@@ -903,13 +973,18 @@ func _cast_shadow_orbs() -> void:
 
 ## G - Gravity Well: a vortex that drags enemies together and grinds them.
 func _cast_gravity_well() -> void:
+	_cast_gravity_well_at(get_global_mouse_position())
+
+
+## The same well dropped at an explicit world point (used by touch controls).
+func _cast_gravity_well_at(target: Vector2) -> void:
 	if not _begin_ability(&"gravity", gravity_mana_cost, gravity_cooldown):
 		return
 	var well := GRAVITY_WELL.new()
 	get_parent().add_child(well)
 	well.radius = gravity_radius
 	well.damage = _attack_power(gravity_damage)
-	well.setup(get_global_mouse_position())
+	well.setup(target)
 
 
 ## X - Chain Lightning: a bolt that leaps between bodies with a gentler falloff.

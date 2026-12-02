@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://blet3br575rwu"
 path.s3tc="res://.godot/imported/checker.svg-9615ea0d5b01431f66a766b4abd29a49.s3tc.ctex"
+path.etc2="res://.godot/imported/checker.svg-9615ea0d5b01431f66a766b4abd29a49.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/checker.svg"
-dest_files=["res://.godot/imported/checker.svg-9615ea0d5b01431f66a766b4abd29a49.s3tc.ctex"]
+dest_files=["res://.godot/imported/checker.svg-9615ea0d5b01431f66a766b4abd29a49.s3tc.ctex", "res://.godot/imported/checker.svg-9615ea0d5b01431f66a766b4abd29a49.etc2.ctex"]
 
 [params]
 
