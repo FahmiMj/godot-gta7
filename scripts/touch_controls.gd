@@ -176,6 +176,10 @@ func _layout() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# The same touch also arrives as an emulated mouse event (device -1) so the
+	# GUI keeps working. Ignore that copy or every tap would fire twice.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if _ui_blocking():
 		# A boon may open while a thumb is still on the stick: let go of it.
 		if _joystick_id != -1:

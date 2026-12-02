@@ -37,6 +37,9 @@ The desktop mouse/keyboard path is unchanged: the touch layer only appears when
 - Locked boon abilities are greyed out. The thin bar under each button is its
   cooldown.
 - **INVENTORY** moves to the top-left on touch, and the satchel opens top-right.
+- Taps also work on the satchel and boon screens: touches are mirrored as mouse
+  events for the GUI, and the game ignores those mirrored copies so a tap never
+  also swings the sword.
 - The boon screen takes priority over gameplay touches.
 
 ---

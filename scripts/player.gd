@@ -467,6 +467,12 @@ func _spend_mana(amount: int) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if _dead or _spawning:
 		return
+	# A touch arrives twice: once as InputEventScreenTouch (handled by TouchUI)
+	# and once as an emulated mouse event, so menus and buttons still work on a
+	# phone. Ignore the emulated copy here or a thumb tap would also swing the
+	# sword at the last touch position.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _melee_cooldown_left <= 0.0 and not _casting and not _melee_attacking:
 			_face_toward(get_canvas_transform().affine_inverse() * event.position)

@@ -34,7 +34,9 @@ window/handheld/orientation=0
 
 [input_devices]
 
-pointing/emulate_mouse_from_touch=false
+; Touch taps are mirrored as mouse events so the satchel, boon cards and other
+; Control-based UI still work on a phone. TouchUI ignores the mirrored copies.
+pointing/emulate_mouse_from_touch=true
 
 [input]
 
